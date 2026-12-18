@@ -164,3 +164,7 @@ Controls used: a $10 AWS budget alert, a 5-credit Snowflake resource monitor, XS
 ## Limitations
 
 Synthetic data with simple physics; only 27 failure events; per-robot self-baselining partly hides very fast wear (the baseline period can already include early degradation). The alert path was tested by replaying runs in bulk, so alert timestamps are event times, not live ones.
+
+## Contact
+
+Built by **Divam Trivedi**. Want to know more about how FleetPulse works, or talk about data science and robotics roles? Get in touch at [divam.trivedi@gmail.com](mailto:divam.trivedi@gmail.com).
