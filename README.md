@@ -167,4 +167,4 @@ Synthetic data with simple physics; only 27 failure events; per-robot self-basel
 
 ## Contact
 
-Built by **Divam Trivedi**. Want to know more about how FleetPulse works, or talk about data science and robotics roles? Get in touch at [divam.trivedi@gmail.com](mailto:divam.trivedi@gmail.com).
+Built by **Divam Trivedi**. Want to know more about how FleetPulse works, or talk about data science and robotics? Get in touch at [divam.trivedi@gmail.com](mailto:divam.trivedi@gmail.com).
