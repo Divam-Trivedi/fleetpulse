@@ -1,10 +1,39 @@
 # FleetPulse
 
-![CI](https://github.com/Divam-Trivedi/fleetpulse/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/Divam-Trivedi/fleetpulse/actions/workflows/ci.yml/badge.svg) ![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12-3776AB?logo=python&logoColor=white) ![AWS](https://img.shields.io/badge/AWS-Firehose%20%C2%B7%20S3%20%C2%B7%20Lambda-FF9900?logo=amazonwebservices&logoColor=white) ![Snowflake](https://img.shields.io/badge/Snowflake-Snowpipe%20%C2%B7%20Snowpark-29B5E8?logo=snowflake&logoColor=white) ![Terraform](https://img.shields.io/badge/Terraform-IaC-844FBA?logo=terraform&logoColor=white)
 
-An end-to-end data engineering project on robotics telemetry: a Python fleet simulator streams into AWS, lands in Snowflake, and powers fleet analytics, silent-robot detection, a predictive-maintenance model that scores in plain SQL, and an email alert path for robots about to fail.
+**Warns by email before a warehouse robot overheats.** A simulated robot fleet streams telemetry through real AWS and Snowflake services, where a model scores each robot's risk in plain SQL.
 
-Built to show the full path a robotics company's data takes, with **no hardware**: a configurable simulator stands in for a warehouse AMR fleet, and everything downstream is real cloud infrastructure defined as code.
+![A reading travels from the robots through AWS and Snowflake to an email alert](docs/images/pipeline.gif)
+
+<sub>One reading's journey: robots → AWS Firehose → S3 → Snowpipe → Snowflake → risk model → Lambda → email. Animation from the project's dashboard; not to scale.</sub>
+
+## At a glance
+
+- **Early warning:** alerts **13 to 27 minutes before** a robot overheats. In a live end-to-end re-test, 10 of 10 failing robots were caught with no false alarms; in the offline evaluation, 27 of 27.
+- **Nothing lost, and it proves it:** the JSON path delivered 186,365 of 186,365 readings. When a Parquet run lost 4%, the pipeline's own data checks caught it; the cause (an IAM race in Terraform) was found and fixed.
+- **Real cloud, defined as code:** 33 AWS resources in Terraform, Snowflake dynamic tables, and a model that runs as a SQL view.
+- **Cost-aware:** the full live test used 0.31 Snowflake credits, and one command tears everything down.
+- **Try it in a minute, no cloud needed:** `streamlit run dashboard/app.py` (see [Dashboard](#dashboard)).
+
+**Stack:** Python (asyncio, pandas, boto3) · AWS (Kinesis Firehose, S3, SQS, Lambda, EventBridge, SNS, Secrets Manager, Glue, EC2, IAM) · Snowflake (Snowpipe, dynamic tables, Snowpark) · Terraform · Streamlit · pytest · GitHub Actions
+
+## Dashboard
+
+![The FleetPulse dashboard with data flowing through every stage](docs/images/dashboard.png)
+
+A local Streamlit app that answers "is everything OK?" in one sentence, shows where the data is right now, and lets you start and steer the simulated fleet.
+
+```bash
+pip install -r dashboard/requirements.txt
+streamlit run dashboard/app.py      # from the repository root; opens on localhost only
+```
+
+It works with no cloud at all: open **Fleet monitor**, choose *Nowhere (free)* as the destination and press **Start simulator**. AWS and Snowflake fill in once their credentials are available. See `docs/DASHBOARD.md`.
+
+## Why I built this
+
+I'm a robotics engineer moving towards data science. Those roles expect real experience with cloud data services, so I built this to learn them by doing: putting real AWS and Snowflake services to work on the kind of data I already know well, telemetry from a robot fleet. A configurable simulator stands in for the hardware; everything downstream is real infrastructure.
 
 ## Architecture
 
@@ -107,17 +136,6 @@ tests/              66 tests (behaviors, robot physics, controller, Firehose sin
 docs/               design tradeoffs, runbook, dashboard guide, captured results
 .github/workflows/  CI: tests on Python 3.11 and 3.12, Terraform fmt and validate
 ```
-
-## Dashboard
-
-![FleetPulse dashboard](docs/images/dashboard.png)
-
-```bash
-pip install -r dashboard/requirements.txt
-streamlit run dashboard/app.py      # from the repository root; opens on localhost only
-```
-
-It works with no cloud at all: open **Fleet monitor**, choose *Nowhere (free)* as the destination and press **Start simulator**. AWS and Snowflake fill in once their credentials are available. See `docs/DASHBOARD.md`.
 
 ## Quick start
 
