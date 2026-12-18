@@ -301,8 +301,16 @@ def headline(k: dict, items: list) -> tuple[str, str]:
 # ---------------------------------------------------------------- page 1
 def page_demo() -> None:
     st.title("How FleetPulse works")
-    st.markdown("FleetPulse watches a fleet of warehouse robots and warns someone by email **before** a robot overheats. "
-                "The robots are simulated, but everything they send goes through real cloud services.")
+    what, why = st.columns(2)
+    with what.container(border=True, height="stretch"):
+        st.subheader("What this is")
+        st.markdown("FleetPulse watches a fleet of warehouse robots and warns someone by email **before** a robot overheats. "
+                    "The robots are simulated, but everything they send goes through real cloud services.")
+    with why.container(border=True, height="stretch"):
+        st.subheader("Why this is")
+        st.markdown("I'm a robotics engineer moving towards data science. Those roles expect real experience with cloud data "
+                    "services, so I built this to learn them by doing: putting real AWS and Snowflake services to work on the "
+                    "kind of data I already know well, telemetry from a robot fleet.")
     steps = [("1. Robots report", "Every robot sends a reading every second: battery, motor temperature, speed, and any fault."),
              ("2. AWS collects", "Amazon Web Services gathers the readings into files and stores them safely."),
              ("3. Snowflake analyses", "A data warehouse cleans the readings, spots robots that went quiet, and scores each robot's chance of overheating."),
