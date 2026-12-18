@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
@@ -20,13 +21,16 @@ def _missing(exc: Exception) -> bool:
     return any(k in text for k in ("ResourceNotFound", "NoSuchBucket", "404", "Not Found"))
 
 def collect_aws(c: SimpleNamespace, bucket: str | None = None) -> dict:
+    """About ten independent read-only calls. They run in parallel (boto3 clients are thread-safe): one after
+    another they took 7 to 8 seconds, which made the status cards trail what had just happened."""
     out: dict = {"firehose": {}, "bucket": None, "lambda": None, "rule": None, "ec2": None, "error": None}
+    errors: list[str] = []
 
     def guard(fn):
         try:
             return fn()
         except Exception as exc:
-            out["error"] = out["error"] or f"{type(exc).__name__}: {str(exc)[:100]}"
+            errors.append(f"{type(exc).__name__}: {str(exc)[:100]}")
             return None
 
     def stream_status(name: str) -> str:
@@ -37,31 +41,35 @@ def collect_aws(c: SimpleNamespace, bucket: str | None = None) -> dict:
                 return "NOT_FOUND"
             raise
 
-    for stream in infra.STREAMS:
-        status = guard(lambda s=stream: stream_status(s))
-        out["firehose"][stream] = {
-            "status": status,
-            "incoming_5m": guard(lambda s=stream: infra.firehose_metric(c.cw, s, "IncomingRecords", 5)) or 0,
-            "delivered_10m": guard(lambda s=stream: infra.firehose_metric(c.cw, s, "DeliveryToS3.Records", 10)) or 0,
-        }
-    if bucket:
+    def exists(fn):
+        """True if found, False if missing, None (and an error) if it could not be checked."""
         try:
-            out["bucket"] = bool(c.s3.head_bucket(Bucket=bucket))
+            fn()
+            return True
         except Exception as exc:
-            out["bucket"] = False if _missing(exc) else None
-            if not _missing(exc):
-                out["error"] = out["error"] or f"{type(exc).__name__}: {str(exc)[:100]}"
-    out["rule"] = guard(lambda: infra.rule_state(c.events))
-    try:
-        c.lam.get_function(FunctionName=infra.LAMBDA)
-        out["lambda"] = True
-    except Exception as exc:
-        out["lambda"] = False if _missing(exc) else None
-        if not _missing(exc):
-            out["error"] = out["error"] or f"{type(exc).__name__}: {str(exc)[:100]}"
-    except Exception:
-        out["lambda"] = False
-    out["ec2"] = guard(lambda: infra.find_instance(c.ec2))
+            if _missing(exc):
+                return False
+            errors.append(f"{type(exc).__name__}: {str(exc)[:100]}")
+            return None
+
+    jobs = {"rule": lambda: guard(lambda: infra.rule_state(c.events)),
+            "lambda": lambda: exists(lambda: c.lam.get_function(FunctionName=infra.LAMBDA)),
+            "ec2": lambda: guard(lambda: infra.find_instance(c.ec2))}
+    if bucket:
+        jobs["bucket"] = lambda: exists(lambda: c.s3.head_bucket(Bucket=bucket))
+    for stream in infra.STREAMS:
+        jobs[(stream, "status")] = lambda s=stream: guard(lambda: stream_status(s))
+        jobs[(stream, "incoming_5m")] = lambda s=stream: guard(lambda: infra.firehose_metric(c.cw, s, "IncomingRecords", 5)) or 0
+        jobs[(stream, "delivered_10m")] = lambda s=stream: guard(lambda: infra.firehose_metric(c.cw, s, "DeliveryToS3.Records", 10)) or 0
+    with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
+        results = dict(zip(jobs, pool.map(lambda f: f(), jobs.values())))
+    for key, val in results.items():
+        if isinstance(key, tuple):
+            out["firehose"].setdefault(key[0], {})[key[1]] = val
+        else:
+            out[key] = val
+    out["firehose"] = {s: out["firehose"][s] for s in infra.STREAMS}      # keep JSON before Parquet
+    out["error"] = errors[0] if errors else None
     return out
 
 
@@ -94,7 +102,9 @@ def collect_snowflake(sf, db: str = "FLEETPULSE") -> dict:
 def snapshot(sim_status: dict | None, aws: dict | None, sf: dict | None) -> dict:
     return {
         "ts": datetime.now(timezone.utc).timestamp(),
-        "sim": {"running": True, "total": sim_status["total_published"]} if sim_status else {"running": False, "total": None},
+        "sim": {"running": True, "total": sim_status["total_published"], "sink": sim_status.get("sink_type"),
+                "dropped": int((sim_status.get("sink_stats") or {}).get("dropped") or 0)}
+               if sim_status else {"running": False, "total": None},
         "aws": aws,
         "sf": sf,
     }

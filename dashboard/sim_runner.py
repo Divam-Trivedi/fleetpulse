@@ -96,6 +96,7 @@ class SimRunner:
             stats = getattr(c.sink, "stats", None)
             s["sink_stats"] = dict(stats) if stats else None
             s["sink_type"] = c.config.sink.type
+            s["sink_stream"] = c.config.sink.stream_name
             return s
 
         return self.with_controller(grab)

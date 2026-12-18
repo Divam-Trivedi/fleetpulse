@@ -68,6 +68,11 @@ class Poller:
     def aws(self):
         return self._aws
 
+    def snapshot(self) -> dict:
+        """The raw readings behind the latest status lines (for showing the right switch, e.g. on or off)."""
+        with self._lock:
+            return dict(self._prev or {})
+
     # ---- work ----
     def _ensure_aws(self):
         key = (self._cfg["profile"], self._cfg["region"])
@@ -97,17 +102,6 @@ class Poller:
 
     def poll_once(self) -> dict:
         c = self._ensure_aws()
-        runner = self._cfg["runner"]
-        try:
-            sim = None
-            if runner is not None and runner.running:
-                try:
-                    sim = runner.status()
-                except Exception:
-                    last = (self._prev or {}).get("sim") or {}
-                    sim = {"total_published": last.get("total") or 0}
-        except Exception:
-            sim = None
         aws_snap = None
         fh_df = pd.DataFrame()
         if c is not None:
@@ -128,6 +122,14 @@ class Poller:
             sf = self._ensure_sf()
             if sf is not None:
                 sf_snap = collect.collect_snowflake(sf)
+        sim = None                                        # read last, so the result is current when it is published
+        runner = self._cfg["runner"]
+        if runner is not None and runner.running:
+            try:
+                sim = runner.status()
+            except Exception:
+                last = (self._prev or {}).get("sim") or {}
+                sim = {"total_published": last.get("total") or 0}
         snap = collect.snapshot(sim, aws_snap, sf_snap)
         items = status.evaluate(snap, self._prev)
         result = {"items": items, "at": time.time(), "firehose": fh_df}

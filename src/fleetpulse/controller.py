@@ -38,6 +38,7 @@ class _Runtime:
     active: bool = False
     published: int = 0
     last: dict | None = None
+    last_t: float = 0.0          # sim time of the last reading (or of joining the fleet)
 
 
 class FleetController:
@@ -117,12 +118,16 @@ class FleetController:
 
     def reset_robot(self, robot_id: str) -> None:
         self._behavior.reset(robot_id, self.clock.now())
+        if robot_id in self._rt:
+            self._rt[robot_id].last_t = self.clock.now()      # a revived robot is not counted as quiet straight away
 
     def get_status(self) -> dict:
+        now = self.clock.now()
         robots = [
             {
                 "id": rid,
                 "active": rt.active,
+                "silent_for_s": round(max(0.0, now - rt.last_t), 1),   # simulated seconds since the last reading
                 "role": self._behavior.role(rid),
                 "published": rt.published,
                 "params": rt.robot.params.model_dump(),
@@ -133,7 +138,7 @@ class FleetController:
         return {
             "run_id": self.run_id,
             "running": self._running,
-            "sim_time_s": round(self.clock.now(), 2),
+            "sim_time_s": round(now, 2),
             "time_scale": self.config.time_scale,
             "behavior": {"name": self._behavior.name, "params": self._behavior.params.model_dump()},
             "fleet_size": len(self._rt),
@@ -150,7 +155,7 @@ class FleetController:
         rid = self.config.fleet.robot_id(self._next_idx)
         self._next_idx += 1
         robot = Robot(rid, self.config.fleet.params_for(rid), random.Random(self._master.randrange(2**32)))
-        rt = _Runtime(robot)
+        rt = _Runtime(robot, last_t=self.clock.now())
         self._rt[rid] = rt
         self._behavior.register(rid, self.clock.now())
         if self._running:
@@ -176,4 +181,5 @@ class FleetController:
             await self.sink.write(record)
             rt.published += 1
             rt.last = record
+            rt.last_t = self.clock.now()
             self._total += 1

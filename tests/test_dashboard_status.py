@@ -193,3 +193,12 @@ def test_missing_bucket_and_lambda_are_not_deployed_not_errors():
         ec2=SimpleNamespace(describe_instances=lambda Filters: {"Reservations": []}))
     out = collect.collect_aws(c, "bucket")
     assert out["bucket"] is False and out["lambda"] is False and out["error"] is None
+
+def test_lost_readings_and_destination_are_reported():
+    """The simulator saying 'Yes' while every reading fails to reach AWS would hide the problem."""
+    ok = get(status.evaluate({"ts": NOW, "sim": {"running": True, "total": 50, "sink": "jsonl", "dropped": 0}, "aws": aws(), "sf": sf()}),
+             "Robots are producing data")
+    assert ok.level == status.OK and "file on this computer, not sending to AWS" in ok.detail
+    lost = get(status.evaluate({"ts": NOW, "sim": {"running": True, "total": 50, "sink": "firehose", "dropped": 120}, "aws": aws(), "sf": sf()}),
+               "Robots are producing data")
+    assert lost.level == status.BAD and lost.detail.startswith("Problem: 120 readings could not be sent")

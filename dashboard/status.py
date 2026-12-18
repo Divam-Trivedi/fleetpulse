@@ -53,12 +53,18 @@ def evaluate(snap: dict, prev: dict | None = None) -> list[Item]:
         rate = ""
         if dt and prev.get("sim") and prev["sim"].get("total") is not None:
             rate = f" (about {(sim['total'] - prev['sim']['total']) / dt:,.0f} readings per second)"
-        sources.append("the simulator in this app is running" + rate)
+        where = {"firehose": "sending to AWS", "jsonl": "saving to a file on this computer, not sending to AWS",
+                 "null": "not sending anywhere (demo only)"}.get(sim.get("sink"), "")
+        sources.append("the simulator in this app is running" + rate + (f", {where}" if where else ""))
     if ec2 and ec2.get("state") == "running":
         sources.append("the cloud simulator computer (EC2) is running")
     if incoming > 0 and not sources:
         sources.append("readings are arriving from another source")
-    if sources:
+    dropped = int((sim or {}).get("dropped") or 0) if sim and sim.get("running") else 0
+    if sources and dropped:
+        items.append(Item(FLOW, "Robots are producing data", BAD,
+                          f"Problem: {dropped:,} readings could not be sent to AWS and were lost; " + "; ".join(sources)))
+    elif sources:
         items.append(Item(FLOW, "Robots are producing data", OK, "Yes: " + "; ".join(sources)))
     else:
         items.append(Item(FLOW, "Robots are producing data", IDLE, "No: nothing is producing data right now"))

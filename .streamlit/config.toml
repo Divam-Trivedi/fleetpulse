@@ -1,0 +1,7 @@
+# The dashboard drives AWS with your own credentials (including a teardown button), so it must only be
+# reachable from this computer. Streamlit's default listens on every network interface.
+[server]
+address = "localhost"
+
+[browser]
+gatherUsageStats = false

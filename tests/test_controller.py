@@ -58,3 +58,13 @@ def test_records_carry_run_id():
     ctl = FleetController(cfg, cap)
     asyncio.run(ctl.run(duration_s=10))
     assert cap.rows and {r["run_id"] for r in cap.rows} == {ctl.run_id}
+
+
+def test_silence_is_measured_in_simulated_seconds_since_the_last_reading():
+    """'Gone quiet' must mean the same thing live as in Snowflake (more than 30 s without a reading), not 'skipped one tick'."""
+    ctl = make(10, "mixed_fleet", abrupt_after_s=[5, 5])
+    asyncio.run(ctl.run(duration_s=80))
+    robots = ctl.get_status()["robots"]
+    by_role = {r["role"]: r for r in robots}
+    assert by_role["abrupt"]["silent_for_s"] > 30
+    assert all(r["silent_for_s"] < 30 for r in robots if r["role"] != "abrupt")
