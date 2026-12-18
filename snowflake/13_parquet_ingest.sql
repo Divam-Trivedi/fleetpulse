@@ -1,3 +1,4 @@
+-- Replace <ACCOUNT_ID> with your 12-digit AWS account ID (aws sts get-caller-identity --query Account).
 -- Parquet ingestion path. Parquet rows land in the SAME RAW.TELEMETRY_RAW table (as VARIANT objects with
 -- the same keys as the JSON records), so STG_TELEMETRY and everything downstream stays unchanged.
 USE ROLE ACCOUNTADMIN;
@@ -6,14 +7,14 @@ USE SCHEMA RAW;
 
 -- Allow the second S3 prefix (this REPLACES the list, so both prefixes are included)
 ALTER STORAGE INTEGRATION FLEETPULSE_S3_INT SET STORAGE_ALLOWED_LOCATIONS = (
-  's3://fleetpulse-raw-859934688085-us-west-2/raw/telemetry/',
-  's3://fleetpulse-raw-859934688085-us-west-2/raw_parquet/telemetry/'
+  's3://fleetpulse-raw-<ACCOUNT_ID>-us-west-2/raw/telemetry/',
+  's3://fleetpulse-raw-<ACCOUNT_ID>-us-west-2/raw_parquet/telemetry/'
 );
 
 CREATE FILE FORMAT IF NOT EXISTS TELEMETRY_PARQUET TYPE = PARQUET;
 
 CREATE STAGE IF NOT EXISTS TELEMETRY_PARQUET_STAGE
-  URL = 's3://fleetpulse-raw-859934688085-us-west-2/raw_parquet/telemetry/'
+  URL = 's3://fleetpulse-raw-<ACCOUNT_ID>-us-west-2/raw_parquet/telemetry/'
   STORAGE_INTEGRATION = FLEETPULSE_S3_INT
   FILE_FORMAT = TELEMETRY_PARQUET;
 

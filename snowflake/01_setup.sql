@@ -1,3 +1,4 @@
+-- Replace <ACCOUNT_ID> with your 12-digit AWS account ID (aws sts get-caller-identity --query Account).
 -- Run as ACCOUNTADMIN in a Snowsight worksheet.
 USE ROLE ACCOUNTADMIN;
 
@@ -19,8 +20,8 @@ CREATE STORAGE INTEGRATION IF NOT EXISTS FLEETPULSE_S3_INT
   TYPE = EXTERNAL_STAGE
   STORAGE_PROVIDER = 'S3'
   ENABLED = TRUE
-  STORAGE_AWS_ROLE_ARN = 'arn:aws:iam::859934688085:role/fleetpulse-snowflake-role'
-  STORAGE_ALLOWED_LOCATIONS = ('s3://fleetpulse-raw-859934688085-us-west-2/raw/telemetry/');
+  STORAGE_AWS_ROLE_ARN = 'arn:aws:iam::<ACCOUNT_ID>:role/fleetpulse-snowflake-role'
+  STORAGE_ALLOWED_LOCATIONS = ('s3://fleetpulse-raw-<ACCOUNT_ID>-us-west-2/raw/telemetry/');
 
 -- Copy STORAGE_AWS_IAM_USER_ARN and STORAGE_AWS_EXTERNAL_ID into terraform.tfvars
 DESC INTEGRATION FLEETPULSE_S3_INT;

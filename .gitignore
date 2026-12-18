@@ -20,10 +20,12 @@ crash.log
 
 # Local tooling
 starship.toml
-.DS_Storebuild/
-*.p8
-*.pub
+.DS_Store
 
 # Keys
 *.pub
 *.p8
+
+# Lambda invoke output and generated media
+out.json
+brag-output/

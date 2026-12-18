@@ -1,3 +1,4 @@
+-- Replace <ACCOUNT_ID> with your 12-digit AWS account ID (aws sts get-caller-identity --query Account).
 -- Run after `terraform apply` #2 (trust policy updated).
 USE ROLE ACCOUNTADMIN;
 USE DATABASE FLEETPULSE;
@@ -6,7 +7,7 @@ USE SCHEMA RAW;
 CREATE FILE FORMAT IF NOT EXISTS TELEMETRY_JSON TYPE = JSON COMPRESSION = GZIP;
 
 CREATE STAGE IF NOT EXISTS TELEMETRY_STAGE
-  URL = 's3://fleetpulse-raw-859934688085-us-west-2/raw/telemetry/'
+  URL = 's3://fleetpulse-raw-<ACCOUNT_ID>-us-west-2/raw/telemetry/'
   STORAGE_INTEGRATION = FLEETPULSE_S3_INT
   FILE_FORMAT = TELEMETRY_JSON;
 

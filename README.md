@@ -59,6 +59,7 @@ flowchart LR
 | **AWS**       | Two Firehose streams (GZIP JSON and Parquet via a Glue schema) write to S3, partitioned by date and hour. EventBridge triggers a Lambda that checks Snowflake for newly at-risk robots and emails an SNS topic. IAM, bucket policy, lifecycle, logging, Glue, Lambda, EC2 and the schedule are all Terraform.  |
 | **Snowflake** | Snowpipe loads raw records. Dynamic tables type and deduplicate them, build fleet marts, detect silent robots and compute ML features. A resource monitor caps credits.                                                                                                                                        |
 | **ML**        | Logistic regression trained with Snowpark, registered in a table, and scored by a SQL view (no Python runtime needed at query time).                                                                                                                                                                           |
+| **Dashboard** | A local Streamlit app: start and steer the simulator, see in plain words whether data is flowing through AWS and Snowflake, which robots went quiet or may overheat, and switch cloud parts on or off. Status checks use free metadata calls only. |
 | **Alerting**  | Key-pair service user, credentials in Secrets Manager, a log table so each robot is announced once, at-least-once delivery.                                                                                                                                                                                    |
 
 ## Results
@@ -88,13 +89,25 @@ src/fleetpulse/     simulator: robot physics, behaviors, controller, sinks, CLI
 analytics/          Snowpark session, training, pure-pandas model code
 lambdas/            alert Lambda (EventBridge -> Snowflake -> SNS)
 infra/aws/          Terraform: S3, Firehose (JSON + Parquet), Glue, IAM, Snowflake trust, alerting, EC2
-snowflake/          numbered SQL scripts 01 to 14 (+ 99 pause/resume)
+snowflake/          numbered SQL scripts 01 to 15 (+ 99 pause/resume)
 configs/            default fleet config, degradation scenarios
 scripts/            scenario generator, Lambda build, secret upload
-tests/              24 tests (behaviors, robot physics, controller, Firehose sink, model, alert handler)
-docs/               design tradeoffs, runbook, captured results
+dashboard/          Streamlit app: live fleet monitor, pipeline status, simulator and cloud controls
+tests/              66 tests (behaviors, robot physics, controller, Firehose sink, model, alert handler, dashboard)
+docs/               design tradeoffs, runbook, dashboard guide, captured results
 .github/workflows/  CI: tests on Python 3.11 and 3.12, Terraform fmt and validate
 ```
+
+## Dashboard
+
+![FleetPulse dashboard](docs/images/dashboard.png)
+
+```bash
+pip install -r dashboard/requirements.txt
+streamlit run dashboard/app.py      # from the repository root; opens on localhost only
+```
+
+It works with no cloud at all: open **Fleet monitor**, choose *Nowhere (free)* as the destination and press **Start simulator**. AWS and Snowflake fill in once their credentials are available. See `docs/DASHBOARD.md`.
 
 ## Quick start
 

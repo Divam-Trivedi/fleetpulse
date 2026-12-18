@@ -2,7 +2,7 @@
 
 ## Rebuild order
 1. `cd infra/aws && terraform init && terraform apply` (S3, Firehose JSON and Parquet streams, Glue, IAM, Snowflake role with placeholder trust).
-2. Snowflake worksheet (ACCOUNTADMIN): run `snowflake/01_setup.sql`; copy `STORAGE_AWS_IAM_USER_ARN` and `STORAGE_AWS_EXTERNAL_ID` into `infra/aws/terraform.tfvars`; `terraform apply`.
+2. Snowflake worksheet (ACCOUNTADMIN): in `01_setup.sql`, `02_ingest.sql` and `13_parquet_ingest.sql`, replace `<ACCOUNT_ID>` with your AWS account ID. Run `snowflake/01_setup.sql`; copy `STORAGE_AWS_IAM_USER_ARN` and `STORAGE_AWS_EXTERNAL_ID` into `infra/aws/terraform.tfvars`; `terraform apply`.
 3. Run `02_ingest.sql`; copy `notification_channel` from `SHOW PIPES` into `terraform.tfvars` as `snowpipe_sqs_arn`; `terraform apply`.
 4. Parquet path: run `13_parquet_ingest.sql`; if its pipe's `notification_channel` matches, set `snowpipe_parquet_enabled = true` (otherwise also `snowpipe_sqs_arn_parquet`); `terraform apply`.
 5. Send data: `fleetpulse run -c configs/scenarios/scenario_21.yaml -d 7200 -s firehose --stream-name fleetpulse-telemetry --region us-west-2 --profile fleetpulse` (repeat for seeds 21 to 25 and `configs/predictive.yaml`; use `--stream-name fleetpulse-telemetry-parquet` for the Parquet path).
