@@ -202,3 +202,18 @@ def test_lost_readings_and_destination_are_reported():
     lost = get(status.evaluate({"ts": NOW, "sim": {"running": True, "total": 50, "sink": "firehose", "dropped": 120}, "aws": aws(), "sf": sf()}),
                "Robots are producing data")
     assert lost.level == status.BAD and lost.detail.startswith("Problem: 120 readings could not be sent")
+
+
+def test_active_dynamic_tables_are_running_not_paused():
+    """Snowflake reports a scheduled dynamic table as ACTIVE (seen in a live run); it must not show as paused."""
+    items = status.evaluate({"ts": NOW, "aws": aws(), "sf": sf(tables={"STG_TELEMETRY": {"rows": 7, "state": "ACTIVE", "data_ts": None}})})
+    line = get(items, "Processing step (STG_TELEMETRY)")
+    assert line.level == status.OK and line.detail.startswith("running")
+
+
+def test_a_recent_load_counts_as_processing_between_batches():
+    """Snowpipe loads about once a minute. Between batches the card must not flip to 'No' while data is flowing."""
+    last = datetime.fromtimestamp(NOW - 44, tz=timezone.utc)
+    d = get(status.evaluate({"ts": NOW, "aws": aws(), "sf": sf(pipes={"P": {"state": "RUNNING", "pending": 0, "last_ingested": last}})}),
+            "Snowflake is processing data")
+    assert d.level == status.OK and d.detail == "Yes: the last file was loaded 44 seconds ago"

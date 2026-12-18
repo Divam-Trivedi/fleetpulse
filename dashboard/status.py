@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 OK, WARN, BAD, IDLE, UNKNOWN = "ok", "warn", "bad", "idle", "unknown"
 COLOR = {OK: "green", WARN: "orange", BAD: "red", IDLE: "gray", UNKNOWN: "gray"}
 FLOW, AWS, SNOW = "Is data flowing right now?", "AWS (cloud delivery and storage)", "Snowflake (data warehouse)"
+RECENT_LOAD_S = 300                 # a file loaded this recently means data is still flowing into Snowflake
 LEGEND = ":green[●] working   :orange[●] needs attention   :red[●] problem   :gray[●] idle or not connected"
 
 
@@ -95,8 +96,12 @@ def evaluate(snap: dict, prev: dict | None = None) -> list[Item]:
             if before is not None and t.get("rows") is not None and t["rows"] > before:
                 signals.append(f"+{t['rows'] - before:,} rows prepared in {name}")
         last = max((p.get("last_ingested") for p in pipes.values() if p.get("last_ingested")), default=None)
+        recent = last is not None and now - (last.timestamp() if isinstance(last, datetime) else float(last)) < RECENT_LOAD_S
         if signals:
             items.append(Item(FLOW, "Snowflake is processing data", OK, "Yes: " + "; ".join(signals)))
+        elif recent and not (tables and all(t.get("state") == "SUSPENDED" for t in tables.values())):
+            # Snowpipe loads in batches about a minute apart; between batches the flow is still live.
+            items.append(Item(FLOW, "Snowflake is processing data", OK, f"Yes: the last file was loaded {age(now, last)} ago"))
         elif tables and all(t.get("state") == "SUSPENDED" for t in tables.values()):
             items.append(Item(FLOW, "Snowflake is processing data", WARN, "Paused: the processing steps are switched off, so new data will not be prepared"))
         else:
@@ -155,7 +160,7 @@ def evaluate(snap: dict, prev: dict | None = None) -> list[Item]:
         for name, t in tables.items():
             a = age(now, t.get("data_ts"))
             label = f"Processing step ({name})"
-            if t.get("state") == "RUNNING":
+            if t.get("state") in ("ACTIVE", "RUNNING"):       # Snowflake reports ACTIVE (seen live); RUNNING kept for safety
                 items.append(Item(SNOW, label, OK, f"running, {int(t.get('rows') or 0):,} rows" + (f", updated {a} ago" if a else "")))
             else:
                 items.append(Item(SNOW, label, WARN, f"paused, {int(t.get('rows') or 0):,} rows"))

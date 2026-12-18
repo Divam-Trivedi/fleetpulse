@@ -121,8 +121,8 @@ def run_label(runs: pd.DataFrame):
 
     def fmt(r: str) -> str:
         row = by_id.loc[r]
-        when = pd.to_datetime(row.get("last_ts"), errors="coerce")
-        return f"{when:%d %b %H:%M} · {int(row['records']):,} readings · {r}" if pd.notna(when) else f"{r} ({int(row['records']):,} readings)"
+        when = pd.to_datetime(row.get("first_ts"), errors="coerce")       # start time is real; later readings run on the faster simulated clock
+        return f"started {when:%d %b %H:%M} · {int(row['records']):,} readings · {r}" if pd.notna(when) else f"{r} ({int(row['records']):,} readings)"
     return fmt
 
 
@@ -236,7 +236,8 @@ def risk_table(risk: pd.DataFrame | None) -> pd.DataFrame | None:
         return risk
     df = risk.copy()
     df.insert(1, "risk_pct", (df.pop("risk_15m").astype(float) * 100).round(0))
-    return df
+    # Robots that already overheated score 100% but need no warning: list the ones still worth acting on first.
+    return df.sort_values(["already_tripped", "risk_pct"], ascending=[True, False], key=lambda c: c.astype(bool) if c.name == "already_tripped" else c)
 
 
 def checks_table(dq: pd.DataFrame | None) -> pd.DataFrame | None:

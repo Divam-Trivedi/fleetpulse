@@ -29,3 +29,7 @@ starship.toml
 # Lambda invoke output and generated media
 out.json
 brag-output/
+
+# Local credentials
+.fleetpulse_env
+*.env

@@ -78,6 +78,16 @@ Dataset: about 1.6 million records across 10 simulator runs: seven 2-hour JSON-p
 | EC2 producer                      | A 2-hour simulated run (209,742 records) delivered through the Parquet stream under an instance role, with no access keys on the machine |
 | Parquet vs JSON.gz                | JSON.gz was smaller here: 27.0 vs 32.8 bytes per record (see `docs/DESIGN_TRADEOFFS.md` for why)                                         |
 
+### Live re-test (December 2026)
+
+The whole stack was rebuilt from Terraform and run end to end, then torn down:
+
+- **JSON path (laptop):** 186,365 readings sent, 186,365 loaded into Snowflake, 0 missing.
+- **Parquet path (EC2):** the first run lost 8,503 of 209,367 readings. The `missing_sequence_numbers` data check caught it, and the simulator's own counters matched to the reading. The cause was `AccessDeniedException`: the instance booted before its IAM policy existed. Fixed with an explicit dependency in `infra/aws/ec2.tf`. The rerun delivered 209,744 of 209,744.
+- **Prediction:** all 10 robots that overheated were flagged 13 to 27 minutes ahead, with no false alarms.
+- **Alerts:** the first Lambda call emailed about 10 robots; the second found 0.
+- **Cost:** 0.31 Snowflake credits.
+
 Evaluation is leave-one-run-out (every run is scored by a model that never saw it). AUC 0.997, average precision 0.86.
 
 **Honest reading:** on this synthetic data, the learned model does not beat a well-tuned temperature threshold, and Parquet did not shrink the files. What the project demonstrates is the pipeline, the evaluation discipline, and the failure modes found along the way (see `docs/DESIGN_TRADEOFFS.md`).

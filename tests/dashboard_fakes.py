@@ -39,7 +39,7 @@ class FakeSF:
             raise RuntimeError("Insufficient privileges\nmore")
         meta = {
             "SHOW WAREHOUSES": [Row({"name": "FLEETPULSE_WH", "state": "STARTED"})],
-            "SHOW DYNAMIC TABLES": [Row({"name": "STG_TELEMETRY", "rows": 500, "scheduling_state": "RUNNING", "data_timestamp": None})],
+            "SHOW DYNAMIC TABLES": [Row({"name": "STG_TELEMETRY", "rows": 500, "scheduling_state": "ACTIVE", "data_timestamp": None})],
             "SHOW TABLES": [Row({"name": "TELEMETRY_RAW", "rows": self.raw_rows()})],
             "SHOW PIPES": [Row({"name": "TELEMETRY_PIPE", "schema_name": "RAW"})],
             "SELECT SYSTEM$PIPE_STATUS": [Row({"s": json.dumps({"executionState": "RUNNING", "pendingFileCount": 0, "lastIngestedTimestamp": "2026-11-03T05:10:15.123Z"})})],

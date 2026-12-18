@@ -143,6 +143,15 @@ resource "aws_instance" "simulator" {
   tags = {
     Name = "fleetpulse-simulator"
   }
+
+  # The instance starts sending as soon as it boots, so it must not exist before its permission to write to
+  # both streams does. Without this, a slow stream creation let a run lose its first 8,503 readings to
+  # AccessDeniedException (found in a live test, December 2026).
+  depends_on = [
+    aws_iam_role_policy.simulator,
+    aws_kinesis_firehose_delivery_stream.telemetry,
+    aws_kinesis_firehose_delivery_stream.telemetry_parquet,
+  ]
 }
 
 output "simulator_instance_id" {
